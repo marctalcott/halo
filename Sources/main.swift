@@ -24,6 +24,19 @@ enum Settings {
         get { d.object(forKey: "glow") as? CGFloat ?? 16 }
         set { d.set(newValue, forKey: "glow") }
     }
+    /// The toggle shortcut, or nil if the user turned it off.
+    static var shortcut: Shortcut? {
+        get {
+            if d.bool(forKey: "shortcutDisabled") { return nil }
+            guard let data = d.data(forKey: "shortcut"),
+                  let s = try? JSONDecoder().decode(Shortcut.self, from: data) else { return .default }
+            return s
+        }
+        set {
+            d.set(newValue == nil, forKey: "shortcutDisabled")
+            if let newValue { d.set(try? JSONEncoder().encode(newValue), forKey: "shortcut") }
+        }
+    }
     static var color: NSColor {
         get {
             guard let data = d.data(forKey: "color"),
@@ -47,6 +60,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var permissionTimer: Timer?
     private var running = false
     private var toggleHotKey: HotKey?
+    private let recorder = ShortcutRecorder()
 
     private let colors: [(String, NSColor)] = [
         ("Blue", .systemBlue), ("Red", .systemRed), ("Green", .systemGreen),
@@ -82,11 +96,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             if let frame, Settings.enabled { self.border.show(around: frame) } else { self.border.hide() }
         }
 
-        // Global shortcut: Control-Option-Command-B toggles the border.
-        toggleHotKey = HotKey(keyCode: kVK_ANSI_B, modifiers: controlKey | optionKey | cmdKey) { [weak self] in
-            self?.toggleEnabled()
+        // Global shortcut that toggles the border (default ⌃⌥⌘B; changeable in the menu).
+        if !registerHotKey(), let s = Settings.shortcut {
+            NSLog("Halo: could not register shortcut \(s.display)")
         }
-        if toggleHotKey == nil { NSLog("Halo: could not register ⌃⌥⌘B (already used by another app?)") }
 
         enableLaunchAtLoginOnFirstRun()
         ensureAccessibilityThenStart()
@@ -141,8 +154,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             menu.addItem(.separator())
         }
 
-        let toggle = NSMenuItem(title: "Show Border", action: #selector(toggleEnabled), keyEquivalent: "b")
-        toggle.keyEquivalentModifierMask = [.control, .option, .command]
+        let toggle = NSMenuItem(title: "Show Border", action: #selector(toggleEnabled), keyEquivalent: "")
+        if let s = Settings.shortcut, s.keyLabel.count == 1 {
+            toggle.keyEquivalent = s.keyLabel.lowercased()
+            toggle.keyEquivalentModifierMask = s.flags
+        }
         toggle.target = self
         toggle.state = Settings.enabled ? .on : .off
         menu.addItem(toggle)
@@ -212,6 +228,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         menu.addItem(.separator())
 
+        // Keyboard shortcut
+        let keyMenu = NSMenu()
+        let currentKey = NSMenuItem(title: "Toggle Border: \(Settings.shortcut?.display ?? "None")", action: nil, keyEquivalent: "")
+        currentKey.isEnabled = false
+        keyMenu.addItem(currentKey)
+        keyMenu.addItem(.separator())
+        let change = NSMenuItem(title: "Change Shortcut…", action: #selector(changeShortcut), keyEquivalent: "")
+        change.target = self
+        keyMenu.addItem(change)
+        if Settings.shortcut != .default {
+            let reset = NSMenuItem(title: "Reset to \(Shortcut.default.display)", action: #selector(resetShortcut), keyEquivalent: "")
+            reset.target = self
+            keyMenu.addItem(reset)
+        }
+        if Settings.shortcut != nil {
+            let off = NSMenuItem(title: "Turn Off Shortcut", action: #selector(disableShortcut), keyEquivalent: "")
+            off.target = self
+            keyMenu.addItem(off)
+        }
+        let keyItem = NSMenuItem(title: "Keyboard Shortcut", action: nil, keyEquivalent: "")
+        keyItem.submenu = keyMenu
+        menu.addItem(keyItem)
+        menu.addItem(.separator())
+
         let login = NSMenuItem(title: "Launch at Login", action: #selector(toggleLaunchAtLogin), keyEquivalent: "")
         login.target = self
         login.state = SMAppService.mainApp.status == .enabled ? .on : .off
@@ -263,6 +303,46 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func pickGlow(_ sender: NSMenuItem) {
         Settings.glow = CGFloat(sender.tag)
         applyStyle()
+    }
+
+    /// (Re)registers the global toggle shortcut from Settings. Returns false on failure.
+    @discardableResult
+    private func registerHotKey() -> Bool {
+        toggleHotKey = nil   // unregisters the old one
+        guard let s = Settings.shortcut else { return true }
+        toggleHotKey = HotKey(keyCode: s.keyCode, modifiers: s.carbonModifiers) { [weak self] in
+            self?.toggleEnabled()
+        }
+        return toggleHotKey != nil
+    }
+
+    @objc private func changeShortcut() {
+        toggleHotKey = nil   // so pressing the current shortcut gets recorded instead of firing
+        recorder.begin { [weak self] newShortcut in
+            guard let self else { return }
+            guard let newShortcut else { self.registerHotKey(); return }   // cancelled
+            let previous = Settings.shortcut
+            Settings.shortcut = newShortcut
+            if !self.registerHotKey() {
+                Settings.shortcut = previous
+                self.registerHotKey()
+                let alert = NSAlert()
+                alert.messageText = "Couldn't use \(newShortcut.display)"
+                alert.informativeText = "macOS or another app has reserved that shortcut. Please try a different one."
+                NSApp.activate(ignoringOtherApps: true)
+                alert.runModal()
+            }
+        }
+    }
+
+    @objc private func resetShortcut() {
+        Settings.shortcut = .default
+        registerHotKey()
+    }
+
+    @objc private func disableShortcut() {
+        Settings.shortcut = nil
+        registerHotKey()
     }
 
     @objc private func toggleLaunchAtLogin() {

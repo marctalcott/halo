@@ -30,6 +30,7 @@ To build without installing: `./build.sh --no-install` (output goes to `build/Ha
 ## Menu-bar options
 
 - Show Border (on/off) — or press **⌃⌥⌘B** (Control-Option-Command-B) from any app
+- Keyboard Shortcut (change the toggle shortcut, reset it to ⌃⌥⌘B, or turn it off)
 - Color (presets or a custom color, including transparency)
 - Thickness (2–14 pt)
 - Corners (match your windows' corner radius)

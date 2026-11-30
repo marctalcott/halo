@@ -1,6 +1,7 @@
 import Cocoa
 import ApplicationServices
 import ServiceManagement
+import Carbon.HIToolbox
 
 // MARK: - Settings
 
@@ -41,6 +42,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let tracker = FocusTracker()
     private var permissionTimer: Timer?
     private var running = false
+    private var toggleHotKey: HotKey?
 
     private let colors: [(String, NSColor)] = [
         ("Blue", .systemBlue), ("Red", .systemRed), ("Green", .systemGreen),
@@ -71,6 +73,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             guard let self else { return }
             if let frame, Settings.enabled { self.border.show(around: frame) } else { self.border.hide() }
         }
+
+        // Global shortcut: Control-Option-Command-B toggles the border.
+        toggleHotKey = HotKey(keyCode: kVK_ANSI_B, modifiers: controlKey | optionKey | cmdKey) { [weak self] in
+            self?.toggleEnabled()
+        }
+        if toggleHotKey == nil { NSLog("Halo: could not register ⌃⌥⌘B (already used by another app?)") }
 
         enableLaunchAtLoginOnFirstRun()
         ensureAccessibilityThenStart()
@@ -125,7 +133,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             menu.addItem(.separator())
         }
 
-        let toggle = NSMenuItem(title: "Show Border", action: #selector(toggleEnabled), keyEquivalent: "")
+        let toggle = NSMenuItem(title: "Show Border", action: #selector(toggleEnabled), keyEquivalent: "b")
+        toggle.keyEquivalentModifierMask = [.control, .option, .command]
         toggle.target = self
         toggle.state = Settings.enabled ? .on : .off
         menu.addItem(toggle)

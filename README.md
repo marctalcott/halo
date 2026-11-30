@@ -21,7 +21,7 @@ Accessibility). Turn on "Halo". The border appears within a second of granting i
 
 ## Menu-bar options
 
-- Show Border (on/off)
+- Show Border (on/off) — or press **⌃⌥⌘B** (Control-Option-Command-B) from any app
 - Color (presets or a custom color, including transparency)
 - Thickness (2–14 pt)
 - Corners (match your windows' corner radius)

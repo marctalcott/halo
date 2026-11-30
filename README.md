@@ -25,6 +25,7 @@ Accessibility). Turn on "Halo". The border appears within a second of granting i
 - Color (presets or a custom color, including transparency)
 - Thickness (2–14 pt)
 - Corners (match your windows' corner radius)
+- Glow (Off, Subtle, Medium, Strong)
 - Launch at Login (works best once the app is in /Applications)
 
 ## How it works

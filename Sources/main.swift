@@ -20,6 +20,10 @@ enum Settings {
         get { d.object(forKey: "cornerRadius") as? CGFloat ?? 10 }
         set { d.set(newValue, forKey: "cornerRadius") }
     }
+    static var glow: CGFloat {
+        get { d.object(forKey: "glow") as? CGFloat ?? 16 }
+        set { d.set(newValue, forKey: "glow") }
+    }
     static var color: NSColor {
         get {
             guard let data = d.data(forKey: "color"),
@@ -52,6 +56,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let thicknesses: [CGFloat] = [2, 3, 4, 5, 6, 8, 10, 14]
     private let radii: [(String, CGFloat)] = [
         ("Square", 0), ("Small (6)", 6), ("Medium (10)", 10), ("Large (16)", 16), ("Extra large (24)", 24),
+    ]
+
+    private let glows: [(String, CGFloat)] = [
+        ("Off", 0), ("Subtle", 8), ("Medium", 16), ("Strong", 28),
     ]
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -189,6 +197,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         radiusItem.submenu = radiusMenu
         menu.addItem(radiusItem)
 
+        // Glow
+        let glowMenu = NSMenu()
+        for (name, g) in glows {
+            let item = NSMenuItem(title: name, action: #selector(pickGlow(_:)), keyEquivalent: "")
+            item.target = self
+            item.tag = Int(g)
+            item.state = Settings.glow == g ? .on : .off
+            glowMenu.addItem(item)
+        }
+        let glowItem = NSMenuItem(title: "Glow", action: nil, keyEquivalent: "")
+        glowItem.submenu = glowMenu
+        menu.addItem(glowItem)
+
         menu.addItem(.separator())
 
         let login = NSMenuItem(title: "Launch at Login", action: #selector(toggleLaunchAtLogin), keyEquivalent: "")
@@ -239,6 +260,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         applyStyle()
     }
 
+    @objc private func pickGlow(_ sender: NSMenuItem) {
+        Settings.glow = CGFloat(sender.tag)
+        applyStyle()
+    }
+
     @objc private func toggleLaunchAtLogin() {
         do {
             if SMAppService.mainApp.status == .enabled {
@@ -267,6 +293,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         border.borderView.color = Settings.color
         border.borderView.thickness = Settings.thickness
         border.borderView.cornerRadius = Settings.cornerRadius
+        border.borderView.glow = Settings.glow
         if running && Settings.enabled { tracker.refresh() }
     }
 

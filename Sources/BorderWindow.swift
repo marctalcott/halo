@@ -1,23 +1,38 @@
 import Cocoa
 
-/// Draws a rounded-rectangle outline.
+/// Draws a rounded-rectangle outline, optionally with a soft glow around it.
 final class BorderView: NSView {
     var color: NSColor = .systemBlue { didSet { needsDisplay = true } }
     var thickness: CGFloat = 5 { didSet { needsDisplay = true } }
     var cornerRadius: CGFloat = 10 { didSet { needsDisplay = true } }
+    /// Blur radius of the glow in points; 0 = no glow.
+    var glow: CGFloat = 16 { didSet { needsDisplay = true } }
+    /// Centerline of the outline, in this view's coordinates.
+    var ringRect: CGRect = .zero { didSet { if ringRect != oldValue { needsDisplay = true } } }
 
     override var isFlipped: Bool { false }
 
     override func draw(_ dirtyRect: NSRect) {
         NSColor.clear.setFill()
         dirtyRect.fill(using: .copy)
+        guard !ringRect.isEmpty, let ctx = NSGraphicsContext.current?.cgContext else { return }
 
-        let rect = bounds.insetBy(dx: thickness / 2, dy: thickness / 2)
         let r = cornerRadius > 0 ? cornerRadius + thickness / 2 : 0
-        let path = NSBezierPath(roundedRect: rect, xRadius: r, yRadius: r)
+        let path = NSBezierPath(roundedRect: ringRect, xRadius: r, yRadius: r)
         path.lineWidth = thickness
         color.setStroke()
-        path.stroke()
+
+        if glow > 0 {
+            // A wide, faint pass plus a tighter, brighter one gives a natural glow.
+            for (blur, alpha) in [(glow, 0.9), (glow / 2.5, 1.0)] {
+                ctx.saveGState()
+                ctx.setShadow(offset: .zero, blur: blur,
+                              color: color.withAlphaComponent(color.alphaComponent * alpha).cgColor)
+                path.stroke()
+                ctx.restoreGState()
+            }
+        }
+        path.stroke()   // crisp line on top
     }
 }
 
@@ -44,18 +59,24 @@ final class BorderWindow: NSWindow {
     /// Position the border around `target` (Cocoa coordinates).
     func show(around target: CGRect) {
         let t = borderView.thickness
-        var frame = target.insetBy(dx: -t, dy: -t)
+        let pad = t / 2 + borderView.glow * 1.5   // room for the glow to fade out
 
-        // If the window fills the screen, pull the border back onto the screen
+        // The outline's centerline sits half a line-width outside the window.
+        var ring = target.insetBy(dx: -t / 2, dy: -t / 2)
+        var frame = ring.insetBy(dx: -pad, dy: -pad)
+
+        // If the window fills the screen, pull the line back onto the screen
         // so it stays visible (it will overlap the window edge slightly).
         if let screen = NSScreen.screens.first(where: { $0.frame.intersects(target) }) {
+            ring = ring.intersection(screen.frame.insetBy(dx: t / 2, dy: t / 2))
             frame = frame.intersection(screen.frame)
         }
-        guard !frame.isEmpty else { hide(); return }
+        guard !frame.isEmpty, !ring.isEmpty else { hide(); return }
 
         if self.frame != frame {
-            setFrame(frame, display: true)
+            setFrame(frame, display: false)
         }
+        borderView.ringRect = ring.offsetBy(dx: -frame.minX, dy: -frame.minY)
         if !isVisible { orderFrontRegardless() }
     }
 

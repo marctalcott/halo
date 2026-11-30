@@ -2,22 +2,30 @@
 
 A tiny macOS menu-bar app that draws a colored border around the currently focused window.
 
-## Build & install
+## Install
+
+On any Mac running macOS 13 or later:
 
 ```sh
-./build.sh           # builds build/Halo.app
-./build.sh install   # builds, copies to /Applications, and launches
+git clone https://github.com/marctalcott/halo.git
+cd halo
+./build.sh
 ```
 
-Requires only the Xcode Command Line Tools (`xcode-select --install`). macOS 13+.
+That one command:
 
-## First run
+1. Installs Apple's Command Line Tools if they're missing (re-run `./build.sh` when the installer finishes).
+2. Creates a private "Halo Local Signing" certificate in your keychain the first time
+   (macOS asks for your password once). This lets macOS remember Halo's permissions
+   across rebuilds.
+3. Builds Halo, installs it to `/Applications`, and launches it.
 
-macOS will ask for **Accessibility** permission (System Settings → Privacy & Security →
-Accessibility). Turn on "Halo". The border appears within a second of granting it.
+Then turn on **Halo** in System Settings → Privacy & Security → **Accessibility**.
+The border appears within a second. Halo also sets itself to launch at login.
 
-> Because the app is ad-hoc signed, macOS treats each rebuild as a new app. After rebuilding,
-> remove the old entry from the Accessibility list (–) and re-enable the new one.
+> Downloaded the ZIP from GitHub instead of cloning? Run `zsh build.sh` from the unzipped folder.
+
+To build without installing: `./build.sh --no-install` (output goes to `build/Halo.app`).
 
 ## Menu-bar options
 
@@ -44,7 +52,7 @@ The icon is drawn in code by `tools/make-icon.swift`. To change it, edit that fi
 
 ```sh
 swift tools/make-icon.swift   # regenerates Resources/AppIcon.icns
-./build.sh install
+./build.sh
 ```
 
 ## Author

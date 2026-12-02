@@ -56,6 +56,15 @@ final class BorderWindow: NSWindow {
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
 
+    /// AppKit normally nudges windows so they don't overlap the menu bar.
+    /// For a window near the top of the screen, our frame (which extends past
+    /// the target for the line and glow) reaches into the menu bar, so AppKit
+    /// would push the whole border down by about the menu bar's height.
+    /// The overlay must sit exactly where we put it, so opt out.
+    override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect {
+        frameRect
+    }
+
     /// Position the border around `target` (Cocoa coordinates).
     func show(around target: CGRect) {
         let t = borderView.thickness
